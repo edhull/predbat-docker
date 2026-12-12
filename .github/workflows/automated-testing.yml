@@ -1,0 +1,147 @@
+name: automated-testing
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Keep host-side checks compatible with the Python-based container builds.
+  TEST_PYTHON_VERSION: '3.13'
+
+concurrency:
+  group: automated-testing-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Pre-commit and script checks
+    runs-on: ubuntu-latest
+    outputs:
+      images: ${{ steps.changes.outputs.images }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        id: python
+        with:
+          python-version: ${{ env.TEST_PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-test.txt
+      - name: Detect image changes
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = workflow_dispatch ] || [ -z "$BASE_SHA" ] || ! git cat-file -e "$BASE_SHA"; then
+            echo "images=true" >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only "$BASE_SHA" HEAD > "$RUNNER_TEMP/changed-files"
+            if grep -Eq '^(predbat/|predbat_version\.txt$|tests/|\.github/workflows/|\.test-tools\.json$|requirements-test\.txt$|\.pre-commit-config\.yaml$)' "$RUNNER_TEMP/changed-files"; then
+              echo "images=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "images=false" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+      - name: Install script linters
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes shellcheck tcsh
+          python -m pip install -r requirements-test.txt
+      - name: Cache pre-commit environments
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ runner.arch }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('.pre-commit-config.yaml') }}
+      - name: Run pre-commit checks
+        run: pre-commit run --all-files --show-diff-on-failure
+      - name: Check script syntax and shell behavior
+        run: python tests/check_syntax.py
+
+  renovate:
+    name: Renovate configuration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Load test tool versions
+        id: tools
+        run: jq -r 'to_entries[] | "\(.key)=\(.value.version)"' .test-tools.json >> "$GITHUB_OUTPUT"
+      - name: Validate Renovate configuration
+        env:
+          RENOVATE_VERSION: ${{ steps.tools.outputs.renovate }}
+        run: npx --yes --package "renovate@$RENOVATE_VERSION" -- renovate-config-validator --strict
+
+  charts:
+    name: Helm chart
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.TEST_PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-test.txt
+      - name: Load test tool versions
+        id: tools
+        run: jq -r 'to_entries[] | "\(.key)=\(.value.version)"' .test-tools.json >> "$GITHUB_OUTPUT"
+      - uses: azure/setup-helm@v5
+        with:
+          version: ${{ steps.tools.outputs.helm }}
+      - name: Install validators
+        env:
+          KUBECONFORM_VERSION: ${{ steps.tools.outputs.kubeconform }}
+        run: |
+          python -m pip install -r requirements-test.txt
+          go install "github.com/yannh/kubeconform/cmd/kubeconform@$KUBECONFORM_VERSION"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Lint, render, and validate chart configurations
+        run: python tests/check_chart.py
+
+  images:
+    name: Test ${{ matrix.variant }} on ${{ matrix.arch }}
+    needs: [lint, charts]
+    if: needs.lint.outputs.images == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [noble, alpine, slim]
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Set build arguments
+        id: build
+        run: |
+          echo "version=$(cat predbat_version.txt)" >> "$GITHUB_OUTPUT"
+          echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+      - name: Build final image for testing
+        uses: docker/build-push-action@v7
+        with:
+          context: ./predbat
+          file: ./predbat/Dockerfile.${{ matrix.variant }}
+          platforms: linux/${{ matrix.arch }}
+          build-args: |
+            BUILD_DATE=${{ steps.build.outputs.date }}
+            PREDBAT_VERSION=${{ steps.build.outputs.version }}
+          tags: predbat:test
+          load: true
+          push: false
+          cache-from: type=gha,version=2,scope=predbat-${{ matrix.variant }}-${{ matrix.arch }}
+          cache-to: type=gha,version=2,scope=predbat-${{ matrix.variant }}-${{ matrix.arch }},mode=max
+      - name: Validate final image and entrypoint
+        env:
+          PREDBAT_VERSION: ${{ steps.build.outputs.version }}
+        run: python3 tests/smoke_image.py predbat:test --platform "linux/${{ matrix.arch }}" --version "$PREDBAT_VERSION"

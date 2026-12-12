@@ -79,3 +79,86 @@ services:
       - /etc/localtime:/etc/localtime:ro
 ```
 
+## Automated tests
+
+The `automated-testing` workflow runs on pull requests and pushes to `main`. It validates
+GitHub Actions, shell and Python scripts, Renovate configuration, and four Helm
+chart configurations with Kubernetes schema checks. Image-related changes also
+build and test all three distributions on native AMD64 and ARM64 runners.
+
+Each final image is checked for dependency consistency, Python imports, NumPy
+operations, Matplotlib PNG rendering, application files, architecture, version
+labels, non-root execution, and write access to `/config`. Entrypoint tests use an
+isolated Docker volume and a controlled replacement for `startup.py` to verify
+first-run setup, the template configuration gate, restart after an application
+failure, and preservation of user configuration. These tests disable networking;
+they do not connect to Home Assistant or control an inverter.
+
+The release workflow runs the same checks against each uploaded architecture
+image by digest, including ARMv7, before creating the combined version and
+`latest` tags. It verifies that the combined manifests contain all three expected
+architectures before creating the GitHub release. Individual architecture tags
+are uploaded before testing so that the tests validate the actual registry image.
+
+Image publishing and GitHub releases are restricted to `refs/heads/main`, including
+manual runs. Pushing a feature branch does not trigger publishing. Open a pull
+request or manually run `automated-testing` to test a feature branch; its images
+are loaded into the runner's local Docker engine with publishing disabled.
+
+### Pre-commit checks
+
+Install the local hooks once per checkout:
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-test.txt
+pre-commit install
+pre-commit run --all-files
+```
+
+The hooks check merge conflicts, large files, JSON/YAML, Python syntax, shell
+scripts, GitHub Actions, and the short offline regression tests. Helm templates
+are excluded from raw YAML parsing and validated after rendering in CI. Hook
+environments are downloaded on their first run and then reused. CI runs the same
+hooks; image builds and Kubernetes schema downloads run in separate jobs.
+
+### Maintaining test versions
+
+Helm, kubeconform, Kubernetes schemas, and the Renovate validator read their shared
+versions from [`.test-tools.json`](./.test-tools.json). Renovate tracks those entries
+using their declared upstream source. Hook revisions are managed in
+[`.pre-commit-config.yaml`](./.pre-commit-config.yaml), with Renovate's pre-commit
+manager enabled. Python test dependencies are pinned in
+[`requirements-test.txt`](./requirements-test.txt), where Renovate's standard pip
+manager detects them. This file lives at the repository root because the
+recommended preset ignores dependency files under `tests/`.
+
+Sample release tags in the regression tests are fixed inputs for testing release
+selection. They are documented constants and are intentionally outside Renovate's
+dependency matching. `TEST_PYTHON_VERSION` in the workflow remains an explicit
+interpreter compatibility target to update alongside the Python base images.
+
+Run the offline startup and manifest tests locally with:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+To check charts, install Helm and kubeconform, then run:
+
+```bash
+python3 -m pip install -r requirements-test.txt
+python3 tests/check_chart.py
+```
+
+To validate a local or downloaded image using Docker:
+
+```bash
+python3 tests/smoke_image.py ghcr.io/edhull/predbat:v10.0.0-amd64 \
+  --pull --platform linux/amd64 --version v10.0.0
+```
+
+Use the appropriate image tag, version, and platform for the build being tested.
+The first startup test can take around 30 seconds while the real entrypoint waits
+for its template configuration to change.

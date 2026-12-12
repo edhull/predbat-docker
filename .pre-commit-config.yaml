@@ -1,0 +1,45 @@
+minimum_pre_commit_version: '4.0.0'
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=2048]
+      - id: check-json
+      - id: check-yaml
+        args: [--allow-multiple-documents]
+        # Helm templates become valid YAML only after rendering in CI.
+        exclude: ^charts/predbat/templates/
+      - id: check-ast
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1-1
+    hooks:
+      - id: shellcheck
+        name: Check POSIX shell scripts
+        args: [--shell=sh]
+        types: [file]
+        files: ^predbat/rootfs/.*\.sh$
+      - id: shellcheck
+        alias: shellcheck-bash
+        name: Check the s6 Bash entrypoint
+        args: [--shell=bash]
+        types: [file]
+        files: ^predbat/rootfs/etc/s6-overlay/s6-rc\.d/init-predbat/run$
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+
+  - repo: local
+    hooks:
+      - id: offline-tests
+        name: Test startup and manifest behavior (offline)
+        entry: python3 -m unittest discover -s tests -v
+        language: system
+        files: ^(tests/.*\.py|predbat/rootfs/.*\.py|\.pre-commit-config\.yaml)$
+        pass_filenames: false
+        require_serial: true

@@ -8,6 +8,9 @@
   "automerge": false,
   "pinDigests": false,
   "prConcurrentLimit": 5,
+  "pre-commit": {
+    "enabled": true
+  },
   "customManagers": [
     {
       "customType": "regex",
@@ -18,9 +21,30 @@
       ],
       "datasourceTemplate": "docker",
       "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Update shared test tool and Kubernetes schema versions",
+      "managerFilePatterns": ["/^\\.test-tools\\.json$/"],
+      "matchStrings": [
+        "\"datasource\":\\s*\"(?<datasource>[^\"]+)\",\\s*\"depName\":\\s*\"(?<depName>[^\"]+)\",\\s*\"version\":\\s*\"(?<currentValue>[^\"]+)\""
+      ],
+      "versioningTemplate": "semver"
     }
   ],
   "packageRules": [
+    {
+      "description": "Compare shellcheck-py hook tags using their Python-style release numbers",
+      "matchManagers": ["pre-commit"],
+      "matchPackageNames": ["shellcheck-py/shellcheck-py"],
+      "versioning": "pep440"
+    },
+    {
+      "description": "Group routine updates to the test toolchain",
+      "matchFileNames": [".test-tools.json", ".pre-commit-config.yaml", "requirements-test.txt"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Test tooling"
+    },
     {
       "description": "Open update PRs for upstream changes rather than initial version or digest pinning",
       "matchUpdateTypes": ["pin", "pinDigest"],
