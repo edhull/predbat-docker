@@ -40,6 +40,8 @@ ARG GID="9005"
 # Set the working directory
 WORKDIR /config
 USER root
+# Matplotlib is compiled in the builder and needs the C++ runtime in this stage.
+RUN apk add --no-cache libstdc++
 RUN addgroup -g ${GID} ${USER_GROUP} \
     && adduser -D -u ${UID} -G ${USER_GROUP} ${USER_NAME} \
     && chown -R ${USER_NAME} /config

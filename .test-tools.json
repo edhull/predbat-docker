@@ -1,0 +1,22 @@
+{
+  "helm": {
+    "datasource": "github-releases",
+    "depName": "helm/helm",
+    "version": "v4.3.3"
+  },
+  "kubeconform": {
+    "datasource": "github-releases",
+    "depName": "yannh/kubeconform",
+    "version": "v0.8.0"
+  },
+  "kubernetes": {
+    "datasource": "github-releases",
+    "depName": "kubernetes/kubernetes",
+    "version": "v1.35.0"
+  },
+  "renovate": {
+    "datasource": "npm",
+    "depName": "renovate",
+    "version": "45.30.3"
+  }
+}

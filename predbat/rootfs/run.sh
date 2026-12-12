@@ -5,4 +5,4 @@ if [ -f /config/dev ]; then
 else
     cp /hass.py /config/hass.py
 fi
-python3 /startup.py $SUPERVISOR_TOKEN
+python3 /startup.py "$SUPERVISOR_TOKEN"
