@@ -68,16 +68,23 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set build date
+        id: build-date
+        run: echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
       - name: Build & push amd64 image
-        run: |
-          docker buildx build \
-            --platform linux/amd64 \
-            --file ./${{ matrix.dockerfile }} \
-            --build-arg BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ) \
-            --build-arg PREDBAT_VERSION=${{ needs.check-and-update.outputs.predbat_version }} \
-            --tag ghcr.io/${{ github.repository_owner }}/predbat:${{ matrix.tag_prefix }}${{ needs.check-and-update.outputs.predbat_version }}-amd64 \
-            --push \
-            ./predbat
+        uses: docker/build-push-action@v7
+        with:
+          context: ./predbat
+          file: ./${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          build-args: |
+            BUILD_DATE=${{ steps.build-date.outputs.build_date }}
+            PREDBAT_VERSION=${{ needs.check-and-update.outputs.predbat_version }}
+          tags: ghcr.io/${{ github.repository_owner }}/predbat:${{ matrix.tag_prefix }}${{ needs.check-and-update.outputs.predbat_version }}-amd64
+          push: true
+          # Export intermediate builder layers as well as the final image layers.
+          cache-from: type=gha,version=2,scope=predbat-${{ matrix.variant }}-amd64
+          cache-to: type=gha,version=2,scope=predbat-${{ matrix.variant }}-amd64,mode=max
 
   build-arm:
     name: Build arm variants ${{ matrix.variant }}
@@ -109,18 +116,35 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build & push arm images
-        run: |
-          for arch in arm64 arm/v7; do
-            docker buildx build \
-              --platform linux/$arch \
-              --file ./${{ matrix.dockerfile }} \
-              --build-arg BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ) \
-              --build-arg PREDBAT_VERSION=${{ needs.check-and-update.outputs.predbat_version }} \
-              --tag ghcr.io/${{ github.repository_owner }}/predbat:${{ matrix.tag_prefix }}${{ needs.check-and-update.outputs.predbat_version }}-${arch//\//_} \
-              --push \
-              ./predbat
-          done
+      - name: Set build date
+        id: build-date
+        run: echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+      - name: Build & push arm64 image
+        uses: docker/build-push-action@v7
+        with:
+          context: ./predbat
+          file: ./${{ matrix.dockerfile }}
+          platforms: linux/arm64
+          build-args: |
+            BUILD_DATE=${{ steps.build-date.outputs.build_date }}
+            PREDBAT_VERSION=${{ needs.check-and-update.outputs.predbat_version }}
+          tags: ghcr.io/${{ github.repository_owner }}/predbat:${{ matrix.tag_prefix }}${{ needs.check-and-update.outputs.predbat_version }}-arm64
+          push: true
+          cache-from: type=gha,version=2,scope=predbat-${{ matrix.variant }}-arm64
+          cache-to: type=gha,version=2,scope=predbat-${{ matrix.variant }}-arm64,mode=max
+      - name: Build & push armv7 image
+        uses: docker/build-push-action@v7
+        with:
+          context: ./predbat
+          file: ./${{ matrix.dockerfile }}
+          platforms: linux/arm/v7
+          build-args: |
+            BUILD_DATE=${{ steps.build-date.outputs.build_date }}
+            PREDBAT_VERSION=${{ needs.check-and-update.outputs.predbat_version }}
+          tags: ghcr.io/${{ github.repository_owner }}/predbat:${{ matrix.tag_prefix }}${{ needs.check-and-update.outputs.predbat_version }}-arm_v7
+          push: true
+          cache-from: type=gha,version=2,scope=predbat-${{ matrix.variant }}-arm_v7
+          cache-to: type=gha,version=2,scope=predbat-${{ matrix.variant }}-arm_v7,mode=max
 
   manifest:
     name: Create multi-arch manifests
