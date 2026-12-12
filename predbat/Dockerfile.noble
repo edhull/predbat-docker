@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.29
 FROM scratch AS src
 ARG PREDBAT_VERSION
 ADD https://github.com/springfall2008/batpred.git#${PREDBAT_VERSION} /src/
