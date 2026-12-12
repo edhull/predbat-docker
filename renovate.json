@@ -2,11 +2,11 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended",
-    "docker:pinDigests",
-    "helpers:pinGitHubActionDigests"
+    ":rebaseStalePrs"
   ],
   "timezone": "Europe/London",
   "automerge": false,
+  "pinDigests": false,
   "prConcurrentLimit": 5,
   "customManagers": [
     {
@@ -22,9 +22,14 @@
   ],
   "packageRules": [
     {
+      "description": "Open update PRs for upstream changes rather than initial version or digest pinning",
+      "matchUpdateTypes": ["pin", "pinDigest"],
+      "enabled": false
+    },
+    {
       "description": "Group routine GitHub Actions updates; keep major upgrades separate",
       "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest", "digest"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
       "groupName": "GitHub Actions"
     },
     {
