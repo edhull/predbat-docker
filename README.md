@@ -100,6 +100,22 @@ image by digest, including ARMv7, before creating the combined version and
 architectures before creating the GitHub release. Individual architecture tags
 are uploaded before testing so that the tests validate the actual registry image.
 
+### Versioned release runs
+
+[`check-predbat-release.yml`](./.github/workflows/check-predbat-release.yml) checks
+upstream releases daily at 00:00 UTC, and can also be run manually. When the latest
+stable tag differs from `predbat_version.txt`, it dispatches
+[`docker-image.yml`](./.github/workflows/docker-image.yml) on `main` with that exact
+tag as the required `predbat_version` input. Build runs appear in Actions history
+as **Build Predbat v10.0.2**, for example. Unchanged releases only produce a checker
+run and a summary saying that no build is needed.
+
+To check for the latest release manually, run **Check Predbat releases**. To request
+a specific published stable release, run **Predbat container releases** and supply
+its tag. The build validates that release and skips it if the version is already
+recorded. Only the checker job has `actions: write` to dispatch builds; it uses the
+existing `GITHUB_TOKEN` without an additional secret.
+
 Image publishing and GitHub releases are restricted to `refs/heads/main`, including
 manual runs. Pushing a feature branch does not trigger publishing. Open a pull
 request or manually run `automated-testing` to test a feature branch; its images
@@ -118,7 +134,8 @@ pre-commit run --all-files
 ```
 
 The hooks check merge conflicts, large files, JSON/YAML, Python syntax, shell
-scripts, GitHub Actions, and the short offline regression tests. Helm templates
+scripts, GitHub Actions, and the short offline regression tests (including release
+detection and dispatch). Helm templates
 are excluded from raw YAML parsing and validated after rendering in CI. Hook
 environments are downloaded on their first run and then reused. CI runs the same
 hooks; image builds and Kubernetes schema downloads run in separate jobs.

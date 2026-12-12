@@ -43,7 +43,7 @@ jobs:
             echo "images=true" >> "$GITHUB_OUTPUT"
           else
             git diff --name-only "$BASE_SHA" HEAD > "$RUNNER_TEMP/changed-files"
-            if grep -Eq '^(predbat/|predbat_version\.txt$|tests/|\.github/workflows/|\.test-tools\.json$|requirements-test\.txt$|\.pre-commit-config\.yaml$)' "$RUNNER_TEMP/changed-files"; then
+            if grep -Eq '^(predbat/|predbat_version\.txt$|scripts/|tests/|\.github/workflows/|\.test-tools\.json$|requirements-test\.txt$|\.pre-commit-config\.yaml$)' "$RUNNER_TEMP/changed-files"; then
               echo "images=true" >> "$GITHUB_OUTPUT"
             else
               echo "images=false" >> "$GITHUB_OUTPUT"

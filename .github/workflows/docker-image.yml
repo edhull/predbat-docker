@@ -1,9 +1,13 @@
-name: Build and push container on new Predbat release
+name: Predbat container releases
+run-name: Build Predbat ${{ inputs.predbat_version }}
 
 on:
-  schedule:
-    - cron: '0 0 * * *'
   workflow_dispatch:
+    inputs:
+      predbat_version:
+        description: Published upstream Predbat release tag
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -14,33 +18,24 @@ concurrency:
 
 jobs:
   check-and-update:
-    name: Check Predbat release
+    name: Validate requested Predbat release
     # Manual runs may target other branches; only main may enter this workflow.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       should_build: ${{ steps.decide.outputs.should_build }}
-      predbat_version: ${{ steps.get_latest.outputs.predbat_version }}
+      predbat_version: ${{ steps.decide.outputs.predbat_version }}
     steps:
       - uses: actions/checkout@v7
-
-      - id: get_latest
-        run: |
-          latest=$(curl -s https://api.github.com/repos/springfall2008/batpred/releases/latest | jq -r .tag_name)
-          echo "predbat_version=$latest" >> "$GITHUB_OUTPUT"
-
-      - id: get_current
-        run: |
-          current=$(cat predbat_version.txt)
-          echo "current_version=$current" >> "$GITHUB_OUTPUT"
-
-      - id: decide
-        run: |
-          if [ "${{ steps.get_latest.outputs.predbat_version }}" != "${{ steps.get_current.outputs.current_version }}" ]; then
-            echo "should_build=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "should_build=false" >> "$GITHUB_OUTPUT"
-          fi
+        with:
+          # Read the latest recorded version after any earlier build finishes.
+          ref: main
+      - name: Validate input and check whether a build is needed
+        id: decide
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PREDBAT_VERSION: ${{ inputs.predbat_version }}
+        run: python3 scripts/predbat_release.py validate --version "$PREDBAT_VERSION"
 
   build-amd64:
     name: Build amd64 variant ${{ matrix.variant }}

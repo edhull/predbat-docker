@@ -6,7 +6,7 @@ import subprocess
 
 
 # Parsing avoids the downloads and process launches in startup modules.
-for directory in (Path("predbat/rootfs"), Path("tests")):
+for directory in (Path("predbat/rootfs"), Path("scripts"), Path("tests")):
     for path in directory.rglob("*.py"):
         ast.parse(path.read_text(), filename=str(path))
 

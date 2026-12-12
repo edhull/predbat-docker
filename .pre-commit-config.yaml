@@ -40,6 +40,6 @@ repos:
         name: Test startup and manifest behavior (offline)
         entry: python3 -m unittest discover -s tests -v
         language: system
-        files: ^(tests/.*\.py|predbat/rootfs/.*\.py|\.pre-commit-config\.yaml)$
+        files: ^(tests/.*\.py|scripts/.*\.py|predbat/rootfs/.*\.py|\.pre-commit-config\.yaml)$
         pass_filenames: false
         require_serial: true
