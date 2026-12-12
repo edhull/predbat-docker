@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 
-ARG BASE_IMAGE="python:3.13-slim-bookworm"
+ARG BASE_IMAGE="python:3.14-slim-bookworm"
 
 FROM scratch AS src
 ARG PREDBAT_VERSION
@@ -49,6 +49,8 @@ RUN <<'EOF'
 set -e
 apt-get update
 apt-get upgrade -y
+# Keep shared libraries used by source-built NumPy and Matplotlib in this stage.
+apt-get install --yes --no-install-recommends libopenblas0-pthread libstdc++6
 apt-get autoremove --yes
 rm -rf /var/lib/apt/lists/* 
 EOF
