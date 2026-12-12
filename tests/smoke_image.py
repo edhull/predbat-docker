@@ -10,7 +10,30 @@ import uuid
 
 
 def docker(*args, **kwargs):
-    return subprocess.run(["docker", *args], check=True, text=True, **kwargs)
+    kwargs.setdefault("check", True)
+    try:
+        return subprocess.run(["docker", *args], text=True, **kwargs)
+    except subprocess.CalledProcessError as error:
+        # Captured diagnostics would otherwise be missing from CI tracebacks.
+        for output in (error.stdout, error.stderr):
+            if output:
+                print(output.rstrip(), file=sys.stderr)
+        raise
+
+
+def inspect_image(image, platform):
+    # Container creation selects the platform on older Docker engines too.
+    # Never start this container: inspect its resolved image ID, then remove it.
+    container = docker(
+        "create", "--platform", platform, "--network", "none",
+        "--entrypoint", "python3", image, "-c", "pass", capture_output=True,
+    ).stdout.strip()
+    try:
+        image_id = docker("container", "inspect", "--format", "{{.Image}}", container, capture_output=True).stdout.strip()
+        return json.loads(docker("image", "inspect", image_id, capture_output=True).stdout)[0]
+    finally:
+        # Keep the original inspection error if cleanup also fails.
+        docker("rm", "--force", container, check=False, stdout=subprocess.DEVNULL)
 
 
 def wait_for(container, predicate, timeout=90):
@@ -37,8 +60,8 @@ def main():
     root = Path(__file__).resolve().parent
     if args.pull:
         docker("pull", "--platform", args.platform, args.image)
-    # Inspect the requested platform explicitly, including on an ARM64 host.
-    metadata = json.loads(docker("image", "inspect", "--platform", args.platform, args.image, capture_output=True).stdout)[0]
+    # Resolve the actual platform without requiring image inspect's API 1.49 flag.
+    metadata = inspect_image(args.image, args.platform)
     if metadata["Config"]["Entrypoint"] != ["sh", "/addon/run.standalone.sh"]:
         raise RuntimeError("Unexpected image entrypoint")
     if metadata["Config"]["Labels"].get("org.opencontainers.image.version") != args.version:
@@ -84,7 +107,7 @@ def main():
         # Exercise the template gate with a controlled input instead of relying
         # on the contents of whichever default config upstream ships this time.
         docker("exec", "-i", name, "sh", "-c", "cat > /config/apps.yaml", input="template: True\n")
-        docker("stop", "--timeout", "1", name, capture_output=True)
+        docker("stop", "-t", "1", name, capture_output=True)
         previous_logs = docker("logs", name, capture_output=True).stdout
         previous_starts = previous_logs.count(marker)
         docker("start", name, capture_output=True)
@@ -95,7 +118,7 @@ def main():
         docker("exec", "-i", name, "sh", "-c", "cat > /config/apps.yaml", input=custom_config)
         # Two launches prove that the wrapper retries after the controlled crash.
         wait_for(name, lambda logs: logs.count(marker) >= previous_starts + 2)
-        docker("stop", "--timeout", "1", name, capture_output=True)
+        docker("stop", "-t", "1", name, capture_output=True)
         previous_starts = docker("logs", name, capture_output=True).stdout.count(marker)
         docker("start", name, capture_output=True)
         wait_for(name, lambda logs: logs.count(marker) > previous_starts)
