@@ -1,0 +1,43 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "docker:pinDigests",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "timezone": "Europe/London",
+  "automerge": false,
+  "prConcurrentLimit": 5,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Update Home Assistant add-on base images",
+      "managerFilePatterns": ["/^predbat/build\\.yaml$/"],
+      "matchStrings": [
+        "(?:^|\\n)[ \\t]+[a-z0-9]+:[ \\t]+\"(?<depName>ghcr\\.io/hassio-addons/[^\\s\":]+):(?<currentValue>[^\\s\"@]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?\""
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Group routine GitHub Actions updates; keep major upgrades separate",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest", "digest"],
+      "groupName": "GitHub Actions"
+    },
+    {
+      "description": "Keep Home Assistant base images in sync across architectures",
+      "matchFileNames": ["predbat/build.yaml"],
+      "matchDatasources": ["docker"],
+      "groupName": "Home Assistant base images"
+    },
+    {
+      "description": "Predbat images are produced here; the release workflow manages their version",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/edhull/predbat"],
+      "enabled": false
+    }
+  ]
+}
