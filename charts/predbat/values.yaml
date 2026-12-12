@@ -81,17 +81,17 @@ autoscaling:
 # Additional volumes on the output Deployment definition.
 volumes:
   - name: predbat-cnf
-    mountPath: /config/apps.yaml
-    subPath: apps.yaml
-
-# Additional volumeMounts on the output Deployment definition.
-volumeMounts:
-  - name: predbat-cnf
     configMap:
       name: "predbat-cnf"
       items:
       - key: apps.yaml
         path: apps.yaml
+
+# Additional volumeMounts on the output Deployment definition.
+volumeMounts:
+  - name: predbat-cnf
+    mountPath: /config/apps.yaml
+    subPath: apps.yaml
 
 nodeSelector: {}
 
