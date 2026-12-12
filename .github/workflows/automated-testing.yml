@@ -11,7 +11,7 @@ permissions:
 
 env:
   # Keep host-side checks compatible with the Python-based container builds.
-  TEST_PYTHON_VERSION: '3.13'
+  TEST_PYTHON_VERSION: '3.14'
 
 concurrency:
   group: automated-testing-${{ github.ref }}
@@ -145,3 +145,28 @@ jobs:
         env:
           PREDBAT_VERSION: ${{ steps.build.outputs.version }}
         run: python3 tests/smoke_image.py predbat:test --platform "linux/${{ matrix.arch }}" --version "$PREDBAT_VERSION"
+
+  required-checks:
+    name: Required automated tests
+    # Report one stable check even when the image matrix is intentionally skipped.
+    if: always()
+    needs: [lint, renovate, charts, images]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify required test results
+        env:
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -e '
+            .lint.result == "success" and
+            .renovate.result == "success" and
+            .charts.result == "success" and
+            (
+              (.lint.outputs.images == "true" and .images.result == "success") or
+              (.lint.outputs.images == "false" and .images.result == "skipped")
+            )
+          ' <<< "$JOB_RESULTS" > /dev/null || {
+            echo "::error::Required tests failed, were cancelled, or did not run as expected."
+            exit 1
+          }

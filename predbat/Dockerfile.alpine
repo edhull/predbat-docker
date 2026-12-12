@@ -1,5 +1,5 @@
-# syntax=docker/dockerfile:1.29
-ARG BASE_IMAGE="python:3.13-alpine"
+# syntax=docker/dockerfile:1.7
+ARG BASE_IMAGE="python:3.14-alpine"
 FROM scratch AS src
 ARG PREDBAT_VERSION
 ADD https://github.com/springfall2008/batpred.git#${PREDBAT_VERSION} /src/
@@ -40,8 +40,8 @@ ARG GID="9005"
 # Set the working directory
 WORKDIR /config
 USER root
-# Matplotlib is compiled in the builder and needs the C++ runtime in this stage.
-RUN apk add --no-cache libstdc++
+# Source-built NumPy and Matplotlib need BLAS and C++ runtimes in this stage.
+RUN apk add --no-cache libstdc++ openblas
 RUN addgroup -g ${GID} ${USER_GROUP} \
     && adduser -D -u ${UID} -G ${USER_GROUP} ${USER_NAME} \
     && chown -R ${USER_NAME} /config
