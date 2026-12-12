@@ -6,13 +6,11 @@ ADD https://github.com/springfall2008/batpred.git#${PREDBAT_VERSION} /src/
 
 # Use the official lightweight Python base image
 FROM ${BASE_IMAGE} AS builder
-ARG PREDBAT_VERSION
 # Set the working directory
 WORKDIR /install
 
-# Install gcc and build python requirements && remove all cached and uneeded files/packages
-COPY --from=src /src/requirements.txt /requirements.txt
-RUN <<EOF 
+# Keep build tools reusable when upstream requirements change.
+RUN <<'EOF'
 set -e
 apk add --no-cache --virtual .build-deps \
   gcc g++ musl-dev linux-headers gfortran \
@@ -21,7 +19,12 @@ apk add --no-cache --virtual .build-deps \
   harfbuzz-dev fribidi-dev cairo-dev pango-dev openssl-dev \
   python3-dev py3-pip py3-setuptools py3-wheel py3-numpy meson ninja \
   rust cargo openblas-dev hdf5-dev patch git jpeg-dev libffi-dev pkgconfig
+EOF
 
+# Reinstall Python dependencies only when requirements or the base image change.
+COPY --from=src /src/requirements.txt /requirements.txt
+RUN <<'EOF'
+set -e
 export OPENSSL_NO_VENDOR=1
 
 pip install --no-cache-dir --prefix=/install --prefer-binary -r /requirements.txt requests
@@ -34,9 +37,6 @@ ARG USER_NAME="predbat"
 ARG USER_GROUP="predbat"
 ARG UID="9005"
 ARG GID="9005"
-ARG PREDBAT_VERSION
-ARG BASE_IMAGE
-ARG BUILD_DATE
 # Set the working directory
 WORKDIR /config
 USER root
@@ -46,11 +46,14 @@ RUN addgroup -g ${GID} ${USER_GROUP} \
 
 COPY --from=builder /install /usr/local/
 # Copy only the necessary files from github
+ARG PREDBAT_VERSION
 ADD --chown=${USER_NAME} https://github.com/springfall2008/batpred.git#$PREDBAT_VERSION:apps/predbat/ https://github.com/springfall2008/batpred.git#$PREDBAT_VERSION:apps/predbat/config/ rootfs/alpine/* /addon/
 RUN chmod +x /addon/run.standalone.sh
 USER ${USER_NAME}
 
 # Define build arguments and labels
+ARG BASE_IMAGE
+ARG BUILD_DATE
 LABEL \
     io.hass.type="addon" \
     addon.version=${PREDBAT_VERSION} \

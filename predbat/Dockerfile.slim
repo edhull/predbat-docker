@@ -8,8 +8,6 @@ ADD https://github.com/springfall2008/batpred.git#${PREDBAT_VERSION} /src/
 
 # Use the official lightweight Python base image
 FROM ${BASE_IMAGE} AS builder
-ARG PREDBAT_VERSION
-ARG TARGETARCH
 
 # Keep pip fast & quiet-ish
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
@@ -18,13 +16,18 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
 
 WORKDIR /install
 
-# Install gcc and build python requirements, preferring wheels.
-# Use piwheels on armv7 (TARGETARCH=arm), PyPI otherwise.
-COPY --from=src /src/requirements.txt /requirements.txt
+# Keep build tools reusable when upstream requirements change.
 RUN <<'EOF'
 set -e
 apt-get update
 apt-get install --yes --no-install-recommends build-essential libfreetype6-dev libpng-dev gcc g++ libffi-dev zlib1g-dev libhdf5-dev pkg-config libblas-dev libopenblas-dev libjpeg-dev gfortran git patch 
+rm -rf /var/lib/apt/lists/*
+EOF
+
+# Reinstall Python dependencies only when requirements or the base image change.
+COPY --from=src /src/requirements.txt /requirements.txt
+RUN <<'EOF'
+set -e
 pip install --no-cache-dir --prefix=/install --prefer-binary -r /requirements.txt requests
 apt-get purge --yes gcc g++ libffi-dev gfortran pkg-config libblas-dev libopenblas-dev libhdf5-dev
 apt-get autoremove --yes
@@ -37,9 +40,6 @@ ARG USER_NAME="predbat"
 ARG USER_GROUP="predbat"
 ARG UID="9005"
 ARG GID="9005"
-ARG PREDBAT_VERSION
-ARG BASE_IMAGE
-ARG BUILD_DATE
 
 # Set the working directory
 WORKDIR /config
@@ -64,6 +64,7 @@ USER root
 COPY --from=builder /install /usr/local/
 
 # Bring in app code + your local rootfs content
+ARG PREDBAT_VERSION
 ADD --chown=${USER_NAME} \
   https://github.com/springfall2008/batpred.git#${PREDBAT_VERSION}:apps/predbat/ \
   https://github.com/springfall2008/batpred.git#${PREDBAT_VERSION}:apps/predbat/config/ \
@@ -74,6 +75,8 @@ RUN chmod +x /addon/run.standalone.sh
 USER ${USER_NAME}
 
 # Define build arguments and labels
+ARG BASE_IMAGE
+ARG BUILD_DATE
 LABEL \
     io.hass.type="addon" \
     addon.version=${PREDBAT_VERSION} \
