@@ -1,10 +1,10 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 FROM scratch AS src
 ARG PREDBAT_VERSION
 ADD https://github.com/springfall2008/batpred.git#${PREDBAT_VERSION} /src/
 
 # Use the official Ubuntu image
-FROM ubuntu:latest
+FROM ubuntu:latest@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 ARG USER_NAME="predbat"
 ARG USER_GROUP="predbat"
 ARG UID="9005"

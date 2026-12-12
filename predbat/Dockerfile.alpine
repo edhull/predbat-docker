@@ -1,5 +1,5 @@
-# syntax=docker/dockerfile:1.7
-ARG BASE_IMAGE="python:3.13-alpine"
+# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
+ARG BASE_IMAGE="python:3.13-alpine@sha256:b47659d21a60135f52f162f9a9234784dcef99bdbaf6cd57c8486bfd0eddb29d"
 FROM scratch AS src
 ARG PREDBAT_VERSION
 ADD https://github.com/springfall2008/batpred.git#${PREDBAT_VERSION} /src/
