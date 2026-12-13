@@ -126,7 +126,7 @@ jobs:
             cache_arch: arm_v7
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-qemu-action@v4
         if: matrix.arch == 'arm/v7'
         with:
           platforms: arm
