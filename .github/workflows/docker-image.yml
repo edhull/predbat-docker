@@ -224,7 +224,7 @@ jobs:
           git commit -m "AUTOMATION: Update Predbat references to ${new_version}" || echo "No changes to commit"
           git push origin HEAD
       - name: Create release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.check-and-update.outputs.predbat_version }}
           name: "🦇 Predbat Container Build for ${{ needs.check-and-update.outputs.predbat_version }}"
