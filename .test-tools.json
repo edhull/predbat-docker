@@ -12,11 +12,11 @@
   "kubernetes": {
     "datasource": "github-releases",
     "depName": "kubernetes/kubernetes",
-    "version": "v1.35.0"
+    "version": "v1.37.4"
   },
   "renovate": {
     "datasource": "npm",
     "depName": "renovate",
-    "version": "45.30.3"
+    "version": "45.32.2"
   }
 }
