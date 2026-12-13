@@ -40,8 +40,15 @@ ARG GID="9005"
 # Set the working directory
 WORKDIR /config
 USER root
-# Source-built NumPy and Matplotlib need BLAS and C++ runtimes in this stage.
-RUN apk add --no-cache libstdc++ openblas
+# Source builds link NumPy, Matplotlib, and Pillow to native runtime libraries.
+# ARMv7 needs Pillow's image codecs and font libraries from Alpine packages.
+RUN <<'EOF'
+set -e
+apk add --no-cache \
+  libstdc++ openblas \
+  tiff libjpeg-turbo openjpeg lcms2 freetype \
+  libwebp libwebpdemux libwebpmux libxcb
+EOF
 RUN addgroup -g ${GID} ${USER_GROUP} \
     && adduser -D -u ${UID} -G ${USER_GROUP} ${USER_NAME} \
     && chown -R ${USER_NAME} /config

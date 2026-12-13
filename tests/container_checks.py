@@ -35,6 +35,15 @@ subprocess.run([sys.executable, "-m", "pip", "check"], check=True)
 for module in ("aiofiles", "aiohttp", "aiomqtt", "numpy", "matplotlib", "requests", "ruamel.yaml"):
     importlib.import_module(module)
 
+# Load installed Pillow codec and font extensions, including optional ones.
+# Feature detection can silently disable an extension whose library is missing.
+pillow = importlib.import_module("PIL")
+for extension in Path(pillow.__file__).parent.glob("*.so"):
+    name = extension.name.split(".", 1)[0]
+    # Predbat renders with Agg and does not use desktop Tk GUI bindings.
+    if name != "_imagingtk":
+        importlib.import_module(f"PIL.{name}")
+
 import numpy as np
 import matplotlib
 

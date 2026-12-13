@@ -84,7 +84,11 @@ services:
 The `automated-testing` workflow runs on pull requests and pushes to `main`. It validates
 GitHub Actions, shell and Python scripts, Renovate configuration, and four Helm
 chart configurations with Kubernetes schema checks. Image-related changes also
-build and test all three distributions on native AMD64 and ARM64 runners.
+build and test all three distributions on AMD64, ARM64, and ARMv7. AMD64 and ARM64
+use native runners; ARMv7 uses QEMU on an ARM64 runner.
+
+The Alpine and Slim images install native runtime libraries for source-built
+Python dependencies, including Pillow's image codecs and fonts on ARMv7.
 
 Each final image is checked for dependency consistency, Python imports, NumPy
 operations, Matplotlib PNG rendering, application files, architecture, version

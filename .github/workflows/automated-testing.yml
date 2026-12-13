@@ -113,14 +113,23 @@ jobs:
       fail-fast: false
       matrix:
         variant: [noble, alpine, slim]
-        arch: [amd64, arm64]
+        arch: [amd64, arm64, arm/v7]
         include:
           - arch: amd64
             runner: ubuntu-latest
+            cache_arch: amd64
           - arch: arm64
             runner: ubuntu-24.04-arm
+            cache_arch: arm64
+          - arch: arm/v7
+            runner: ubuntu-24.04-arm
+            cache_arch: arm_v7
     steps:
       - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v3
+        if: matrix.arch == 'arm/v7'
+        with:
+          platforms: arm
       - uses: docker/setup-buildx-action@v4
       - name: Set build arguments
         id: build
@@ -139,8 +148,8 @@ jobs:
           tags: predbat:test
           load: true
           push: false
-          cache-from: type=gha,version=2,scope=predbat-${{ matrix.variant }}-${{ matrix.arch }}
-          cache-to: type=gha,version=2,scope=predbat-${{ matrix.variant }}-${{ matrix.arch }},mode=max
+          cache-from: type=gha,version=2,scope=predbat-${{ matrix.variant }}-${{ matrix.cache_arch }}
+          cache-to: type=gha,version=2,scope=predbat-${{ matrix.variant }}-${{ matrix.cache_arch }},mode=max
       - name: Validate final image and entrypoint
         env:
           PREDBAT_VERSION: ${{ steps.build.outputs.version }}

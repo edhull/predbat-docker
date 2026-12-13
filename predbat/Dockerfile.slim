@@ -49,8 +49,9 @@ RUN <<'EOF'
 set -e
 apt-get update
 apt-get upgrade -y
-# Keep shared libraries used by source-built NumPy and Matplotlib in this stage.
-apt-get install --yes --no-install-recommends libopenblas0-pthread libstdc++6
+# Source-built NumPy, Matplotlib, and Pillow need these shared libraries.
+apt-get install --yes --no-install-recommends \
+  libopenblas0-pthread libstdc++6 libjpeg62-turbo libfreetype6
 apt-get autoremove --yes
 rm -rf /var/lib/apt/lists/* 
 EOF
