@@ -17,6 +17,6 @@
   "renovate": {
     "datasource": "npm",
     "depName": "renovate",
-    "version": "45.34.0"
+    "version": "45.38.0"
   }
 }
