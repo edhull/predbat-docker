@@ -1,10 +1,10 @@
 ---
 build_from:
   amd64: "ghcr.io/hassio-addons/ubuntu-base/amd64:12.0.1"
-  aarch64: "ghcr.io/hassio-addons/ubuntu-base:12.0.1"
-  armhf: "ghcr.io/hassio-addons/ubuntu-base:12.0.1"
-  armv7: "ghcr.io/hassio-addons/ubuntu-base:12.0.1"
-  i386: "ghcr.io/hassio-addons/ubuntu-base:12.0.1"
+  aarch64: "ghcr.io/hassio-addons/ubuntu-base:12.1.0"
+  armhf: "ghcr.io/hassio-addons/ubuntu-base:12.1.0"
+  armv7: "ghcr.io/hassio-addons/ubuntu-base:12.1.0"
+  i386: "ghcr.io/hassio-addons/ubuntu-base:12.1.0"
 codenotary:
   base_image: tdlj@tdlj.net
   signer: tdlj@tdlj.net
